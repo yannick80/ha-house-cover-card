@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- The real card from dist/ with a mocked ha-card and made-up states. Not Home Assistant itself.
+     ?theme=light  ?lang=en  ?width=460  ?tile (a tile card with one feature on top, to compare the height)
+     README images: sh docs/render-previews.sh
+     The keys work: they change the made-up state, so the slats can be watched moving. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<style>
+  body { margin: 0; padding: 16px; background: #111; color: #9b9b9b; font: 12px/1.4 Roboto, -apple-system, "Segoe UI", sans-serif; }
+  body.light { background: #e8eaed; color: #555; }
+  .case { margin: 0 0 14px; }
+  .case p { margin: 0 0 4px; }
+  .cell { height: 120px; }
+  .cell.one { height: 56px; }
+  .tile { box-sizing: border-box; border-radius: 12px; border: 1px solid var(--ha-card-border-color); background: var(--ha-card-background); display: flex; align-items: center; padding: 0 12px; color: var(--primary-text-color); font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="cards"></div>
+<script type="module">
+  customElements.define("ha-card", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML =
+        `<style>:host{display:block;background:var(--ha-card-background,#fff);border:1px solid var(--ha-card-border-color,#e0e0e0);border-radius:12px}</style><slot></slot>`;
+    }
+  });
+  await import("../dist/house-cover-card.js");
+  const q = new URLSearchParams(location.search);
+  const light = q.get("theme") === "light";
+  document.body.classList.toggle("light", light);
+  const vars = light
+    ? { "ha-card-background": "#fff", "primary-text-color": "#212121", "secondary-text-color": "#727272", "ha-card-border-color": "rgba(0,0,0,0.12)", "primary-color": "#03a9f4" }
+    : { "ha-card-background": "#1c1c1c", "primary-text-color": "#e1e1e1", "secondary-text-color": "#9b9b9b", "ha-card-border-color": "rgba(225,225,225,0.12)", "primary-color": "#03a9f4" };
+  Object.keys(vars).forEach((k) => document.documentElement.style.setProperty(`--${k}`, vars[k]));
+  const width = Number(q.get("width") || 460);
+  const en = q.get("lang") === "en";
+  const E = "cover.living_room";
+  const CASES = [
+    [en ? "Open, by day" : "Offen, am Tag", { pos: 100 }],
+    [en ? "A favourite position (75 %)" : "Auf einer Favoritenposition (75 %)", { pos: 75 }],
+    [en ? "In between, at night" : "Dazwischen, nachts", { pos: 40, night: true }],
+    [en ? "Closing" : "Fährt gerade zu", { pos: 30, state: "closing" }],
+    [en ? "Closed, at night" : "Geschlossen, nachts", { pos: 0, night: true }],
+    [en ? "Not reachable" : "Nicht erreichbar", { state: "unavailable" }],
+    [en ? "One row (positions: [])" : "Einzeilig (positions: [])", { pos: 60, one: true }],
+  ];
+  const root = document.getElementById("cards");
+  if (q.has("tile")) {
+    const tile = document.createElement("div");
+    tile.className = "case"; tile.style.width = width + "px";
+    tile.innerHTML = `<p>${en ? "For comparison: a tile card with one feature (120 px)" : "Zum Vergleich: Höhe der Tile-Karte mit Positionszeile (120 px)"}</p><div class="tile cell">Tile</div>`;
+    root.appendChild(tile);
+  }
+  CASES.forEach(([title, c]) => {
+    const box = document.createElement("div");
+    box.className = "case"; box.style.width = width + "px";
+    box.innerHTML = `<p>${title}</p><div class="cell${c.one ? " one" : ""}"></div>`;
+    const card = document.createElement("house-cover-card");
+    card.setConfig(c.one ? { entity: E, positions: [] } : { entity: E });
+    const st = { state: c.state || (c.pos === 0 ? "closed" : "open"), attributes: { friendly_name: en ? "Living room" : "Wohnzimmer", current_position: c.pos } };
+    const paint = () => {
+      card.hass = {
+        locale: { language: en ? "en" : "de" }, themes: { darkMode: !light },
+        states: { [E]: st, "sun.sun": { state: c.night ? "below_horizon" : "above_horizon" } },
+        callService: (domain, service, data) => {
+          console.log(domain, service, JSON.stringify(data));
+          if (st.state === "unavailable") return;
+          if (service === "stop_cover") { st.state = st.attributes.current_position === 0 ? "closed" : "open"; return paint(); }
+          const to = service === "open_cover" ? 100 : service === "close_cover" ? 0 : data.position;
+          st.state = to > st.attributes.current_position ? "opening" : "closing";
+          st.attributes.current_position = to;
+          paint();
+          setTimeout(() => { st.state = to === 0 ? "closed" : "open"; paint(); }, 1300);
+        },
+      };
+    };
+    paint();
+    box.querySelector(".cell").appendChild(card);
+    root.appendChild(box);
+  });
+</script>
+</body>
+</html>

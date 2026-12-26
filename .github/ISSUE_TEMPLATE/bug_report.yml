@@ -1,0 +1,45 @@
+name: Bug report
+description: The card shows a wrong position or state, a key does nothing, it shows an error or does not load.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: card_version
+    attributes:
+      label: Card version
+      description: Shown in the browser console (F12) as `house-cover-card x.y.z`.
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser or app
+      placeholder: e.g. Chrome 131, HA Companion app on iOS, Shelly Wall Display
+  - type: textarea
+    id: yaml
+    attributes:
+      label: Card YAML
+      render: yaml
+  - type: textarea
+    id: sensors
+    attributes:
+      label: Affected entities
+      description: >
+        For a wrong position or state: the state and attributes of the cover
+        entity (Developer tools → States) and the integration it comes from.
+      render: yaml
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
