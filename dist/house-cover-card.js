@@ -5,7 +5,7 @@
 (function () {
 "use strict";
 const CARD = "house-cover-card";
-const VERSION = "0.0.0";
+const VERSION = "0.1.0";
 const POSITIONS = [100, 75, 25, 0]; // % open, as Home Assistant's own favourites
 const COMPACT_BELOW = 100; // px card height under which the favourites are left out
 
